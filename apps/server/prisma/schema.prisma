@@ -1,0 +1,152 @@
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id                 String    @id @default(uuid())
+  name               String
+  email              String    @unique
+  phone              String
+  department         String
+  role               String    @default("viewer") // "superadmin" | "admin" | "viewer"
+  isActive           Boolean   @default(true)
+  mustChangePassword Boolean   @default(true)
+  lastLogin          DateTime?
+  passwordHash       String
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  // Relations
+  schedulesCreated   Schedule[] @relation("CreatedSchedules")
+  schedulesUpdated   Schedule[] @relation("UpdatedSchedules")
+  announcements      Announcement[]
+  displayContents    DisplayContent[]
+  displayMedia       DisplayMedia[]
+  historicalBookings HistoricalBooking[]
+  schedulesAssigned  Schedule[] @relation("AssignedSchedules")
+  auditLogs          AuditLog[]
+}
+
+model Room {
+  id         String   @id @default(uuid())
+  roomNumber String
+  building   String
+  capacity   Int
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  schedules  Schedule[]
+
+  @@unique([roomNumber, building])
+}
+
+model Schedule {
+  id                      String   @id @default(uuid())
+  title                   String
+  type                    String // "Lecture" | "Meeting" | "Training" | "Seminar"
+  faculty                 String
+  roomId                  String
+  room                    Room     @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  date                    String // YYYY-MM-DD
+  startTime               String // HH:MM
+  endTime                 String // HH:MM
+  description             String   @default("")
+  roomCoordinator         String
+  coordinatorMobileNumber String
+  assignedUsers           User[]   @relation("AssignedSchedules")
+  assignedDepartment      String?
+  assignedGroups          String   @default("[]") // JSON string array
+  createdBy               String
+  creator                 User     @relation("CreatedSchedules", fields: [createdBy], references: [id], onDelete: Cascade)
+  updatedBy               String?
+  updater                 User?    @relation("UpdatedSchedules", fields: [updatedBy], references: [id], onDelete: SetNull)
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+  auditLogs               AuditLog[]
+
+  @@index([roomId, date])
+  @@index([date, startTime, endTime])
+  @@index([faculty])
+}
+
+model AuditLog {
+  id               String    @id @default(uuid())
+  action           String
+  performedBy      String
+  user             User      @relation(fields: [performedBy], references: [id], onDelete: Cascade)
+  performedByName  String    @default("")
+  performedByEmail String    @default("")
+  performedByRole  String    @default("")
+  resourceType     String?
+  resourceId       String?
+  scheduleId       String?   // Legacy relation field
+  schedule         Schedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  details          String    @default("{}") // JSON stringified object
+  timestamp        DateTime  @default(now())
+
+  @@index([timestamp])
+  @@index([performedBy])
+  @@index([scheduleId])
+}
+
+model Announcement {
+  id        String   @id @default(uuid())
+  content   String
+  priority  String   @default("Normal") // "Normal" | "Important"
+  isActive  Boolean  @default(true)
+  createdBy String
+  creator   User     @relation(fields: [createdBy], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model DisplayContent {
+  id              String   @id @default(uuid())
+  title           String
+  imageUrl        String
+  isActive        Boolean  @default(true)
+  displayOrder    Int      @default(0)
+  displayDuration Int      @default(12)
+  contentType     String   @default("image") // "image" | "video" | "pdf" | "announcement"
+  createdBy       String
+  creator         User     @relation(fields: [createdBy], references: [id], onDelete: Cascade)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model DisplayMedia {
+  id           String   @id @default(uuid())
+  title        String
+  imageUrl     String
+  isActive     Boolean  @default(true)
+  displayOrder Int      @default(0)
+  uploadedBy   String
+  uploader     User     @relation(fields: [uploadedBy], references: [id], onDelete: Cascade)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model HistoricalBooking {
+  id             String   @id @default(uuid())
+  bookedBy       String?
+  email          String?
+  mobileNo       String?
+  date           String // YYYY-MM-DD
+  startTime      String // HH:MM
+  endTime        String // HH:MM
+  hallName       String
+  purpose        String?
+  numberOfPeople Int      @default(0)
+  importBatchId  String
+  sourceFileName String
+  uploadedBy     String
+  uploader       User     @relation(fields: [uploadedBy], references: [id], onDelete: Cascade)
+  uploadedAt     DateTime @default(now())
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
