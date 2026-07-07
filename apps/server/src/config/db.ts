@@ -13,7 +13,7 @@ export async function connectDB(): Promise<void> {
   const dbUrl = env.DATABASE_URL;
   if (dbUrl && dbUrl.startsWith('file:')) {
     const relativePath = dbUrl.substring(5);
-    const absolutePath = path.resolve(process.cwd(), relativePath);
+    const absolutePath = path.resolve(process.cwd(), relativePath).replace(/\\/g, '/');
     const dbDir = path.dirname(absolutePath);
     if (!fs.existsSync(dbDir)) {
       console.log(`Creating SQLite directory: ${dbDir}`);
